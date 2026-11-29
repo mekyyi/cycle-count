@@ -49,7 +49,14 @@ const I18N = {
     ERR_NO_DATA:'Items aren’t on this device yet. Connect to the internet once to download them.',
     ERR_BAD_REQUEST:'the request was not valid', ERR_ACTION:'the server is an older version — redeploy Code.gs',
     dataInfo:'{items} items · {locs} locations · updated {t}', dataRefreshed:'Items and locations refreshed',
-    cat_Brand:'Brand', cat_Floward:'Floward', 'cat_F&B':'F&B', cat_Cake:'Cake', cat_Noon:'Noon', cat_Recheck:'Recheck',
+    cat_Brand:'Brand', cat_Floward:'Floward', 'cat_F&B':'F&B', cat_Cake:'Cake', cat_Noon:'Noon', cat_Recheck:'Recheck', cat_Backside:'Backside',
+    importBtn:'⬆ Import file', importMenu:'Import lines from a file', importTitle:'Import lines from a template',
+    importStep:'1) Download the template.  2) Fill one row per line: Location, Serial or Code, Quantity.  3) Choose the file — lines are added to “{cat}” as if typed one by one.',
+    dlTemplate:'⬇ Download template', chooseFile:'⬆ Choose file (.xlsx / .csv)', importReading:'Reading the file…',
+    importSummary:'{ok} lines ready · {bad} rows with problems', importGo:'Add {n} lines to {cat}', importDone:'{n} lines added — syncing to the sheet',
+    importNoRows:'No rows found in the file.', importCols:'The first row must have the columns: Location, Serial / Code, Quantity.',
+    rowLoc:'Row {r}: location “{v}” not found', rowItem:'Row {r}: item “{v}” not found', rowQty:'Row {r}: quantity “{v}” is not valid',
+    importMore:'…and {n} more', importOpenCat:'Open a count type first (not Recheck), then import.', importLibFail:'Couldn’t read Excel files here. Save the file as CSV and try again.',
     recheckSub:'Items marked “no” in the variance reports', recheckToDo:'{n} to recheck',
     recheckTitle:'Items to recheck', recheckHint:'Pick an item. You’ll get one line for every place it was counted (tab + location) — enter the new quantity for each, or add new locations.',
     recheckEmpty:'Nothing to recheck. Type “no” in the Recheck column of a variance report.',
@@ -107,7 +114,14 @@ const I18N = {
     ERR_NO_DATA:'الأصناف لسه مش متنزلة على الجهاز. اتصل بالنت مرة واحدة لتنزيلها.',
     ERR_BAD_REQUEST:'الطلب مش صحيح', ERR_ACTION:'السيرفر نسخة قديمة — اعمل Deploy لـ Code.gs الجديد',
     dataInfo:'{items} صنف · {locs} لوكيشن · آخر تحديث {t}', dataRefreshed:'تم تحديث الأصناف واللوكيشنات',
-    cat_Brand:'براند', cat_Floward:'فلاورد', 'cat_F&B':'F&B', cat_Cake:'كيك', cat_Noon:'نون', cat_Recheck:'إعادة جرد',
+    cat_Brand:'براند', cat_Floward:'فلاورد', 'cat_F&B':'F&B', cat_Cake:'كيك', cat_Noon:'نون', cat_Recheck:'إعادة جرد', cat_Backside:'باك سايد',
+    importBtn:'⬆ رفع ملف', importMenu:'رفع سطور من ملف', importTitle:'رفع سطور من تمبلت',
+    importStep:'١) نزّل التمبلت.  ٢) املاه: كل سطر فيه اللوكيشن والسيريال أو الكود والكمية.  ٣) اختار الملف — السطور هتتضاف في «{cat}» كأنها اتكتبت واحدة واحدة.',
+    dlTemplate:'⬇ تنزيل التمبلت', chooseFile:'⬆ اختيار الملف (.xlsx / .csv)', importReading:'جارٍ قراءة الملف…',
+    importSummary:'{ok} سطر جاهز · {bad} سطر فيه مشكلة', importGo:'إضافة {n} سطر في {cat}', importDone:'تمت إضافة {n} سطر — جارٍ المزامنة مع الشيت',
+    importNoRows:'مفيش سطور في الملف.', importCols:'أول صف لازم يكون فيه الأعمدة: Location و Serial / Code و Quantity.',
+    rowLoc:'سطر {r}: اللوكيشن «{v}» مش موجود', rowItem:'سطر {r}: الصنف «{v}» مش موجود', rowQty:'سطر {r}: الكمية «{v}» مش صحيحة',
+    importMore:'…و{n} كمان', importOpenCat:'افتح نوع جرد الأول (مش إعادة الجرد) وبعدين ارفع الملف.', importLibFail:'مش قادر أقرأ ملفات Excel هنا. احفظ الملف CSV وجرب تاني.',
     recheckSub:'الأصناف المكتوب جنبها «no» في تقارير المطابقة', recheckToDo:'{n} صنف لإعادة الجرد',
     recheckTitle:'أصناف محتاجة إعادة جرد', recheckHint:'اختار الصنف. هيظهرلك سطر لكل مكان اتجرد فيه (التاب واللوكيشن) — اكتب الكمية الجديدة لكل سطر، أو ضيف لوكيشن جديد.',
     recheckEmpty:'مفيش أصناف لإعادة الجرد. اكتب «no» في عمود Recheck في تقرير المطابقة.',
@@ -292,7 +306,18 @@ const RECHECK = 'Recheck';
   .rc-total .diff{font-size:13px;opacity:.85}
   .rc-msg{color:var(--danger);font-size:13px;min-height:0}
   .line .q.rc{font-size:15px;white-space:nowrap}
-  @media (max-width:560px){ .rc-add{grid-template-columns:1fr 1fr;} .rc-add .x{grid-column:2} }`;
+  @media (max-width:560px){ .rc-add{grid-template-columns:1fr 1fr;} .rc-add .x{grid-column:2} }
+  .modal.import-modal{max-width:540px}
+  .imp-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .imp-actions .btn{padding:12px;font-size:14.5px;cursor:pointer;text-align:center}
+  .imp-result{display:grid;gap:8px;margin-bottom:14px}
+  .imp-info{background:#F3F7F7;border-radius:var(--radius-sm);padding:10px 12px;font-size:14px}
+  .imp-bad{background:#FDECEA;color:var(--danger);border-radius:var(--radius-sm);padding:10px 12px;font-size:14px}
+  .imp-errs{margin:0;padding:8px 12px 8px 28px;max-height:180px;overflow:auto;background:#FFF8F0;border-radius:var(--radius-sm);font-size:13px;color:#7A3B00}
+  html[dir="rtl"] .imp-errs{padding:8px 28px 8px 12px}
+  .imp-btn{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-weight:700;font-size:13.5px;color:var(--ink-3)}
+  .imp-btn:hover{border-color:var(--ink-3)}
+  @media (max-width:560px){ .imp-actions{grid-template-columns:1fr} }`;
   document.head.appendChild(css);
   const panel = document.createElement('div');
   panel.id = 'recheck-panel'; panel.className = 'recheck-panel hidden';
@@ -541,6 +566,7 @@ function applyModeUI(){
   qtyInput.closest('.qty-row').parentElement.classList.toggle('hidden', rc);
   $('#actions').classList.toggle('hidden', rc);
   $('.kbd-hint').classList.toggle('hidden', rc);
+  $('#import-btn').classList.toggle('hidden', rc);
   const dl = $('#rc-locs');
   if (rc && dl && !dl.childElementCount) dl.innerHTML = state.locations.map(l => `<option value="${esc(l)}">`).join('');
 }
@@ -1358,6 +1384,180 @@ function renderAutoScan(){
   b.setAttribute('aria-pressed', String(autoScanOn()));
 }
 $('#m-autoscan').addEventListener('click', () => { store.set('cc_autoscan', autoScanOn() ? '0' : '1'); renderAutoScan(); });
+
+/* =====================================================================
+ *  Import lines from a template (.xlsx or .csv)
+ *  Columns: Location | Serial / Code | Quantity
+ *  Rows are checked, then added exactly like lines typed one by one.
+ * ===================================================================== */
+const XLSX_LIB = 'xlsx.full.min.js';
+let xlsxPromise = null;
+function loadXlsx(){
+  if (window.XLSX) return Promise.resolve();
+  if (!xlsxPromise){
+    const sources = [XLSX_LIB, 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];
+    const tryLoad = i => new Promise((res, rej) => {
+      if (i >= sources.length) return rej(new Error('xlsx'));
+      const sc = document.createElement('script'); sc.src = sources[i]; sc.async = true;
+      sc.onload = () => window.XLSX ? res() : tryLoad(i+1).then(res, rej);
+      sc.onerror = () => { sc.remove(); tryLoad(i+1).then(res, rej); };
+      document.head.appendChild(sc);
+    });
+    xlsxPromise = tryLoad(0).catch(e => { xlsxPromise = null; throw e; });
+  }
+  return xlsxPromise;
+}
+
+function hdrKey(h){ return String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, ''); }
+const IMPORT_COLS = {
+  loc:  ['location', 'locationname', 'loc', 'اللوكيشن', 'لوكيشن', 'الموقع'],
+  item: ['serialcode', 'serial', 'code', 'barcode', 'itemserial', 'item', 'internalcode', 'itemnumber', 'السيريال', 'الكود', 'الصنف'],
+  qty:  ['quantity', 'qty', 'count', 'الكمية', 'كمية']
+};
+
+function parseCsv(text){
+  text = text.replace(/^\ufeff/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const sep = (first.match(/;/g)||[]).length > (first.match(/,/g)||[]).length ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if (q){ if (ch === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === sep){ row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r'){ if (ch === '\r' && text[i+1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+
+function readFileAs(file, kind){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result);
+    fr.onerror = () => rej(fr.error);
+    if (kind === 'text') fr.readAsText(file, 'utf-8'); else fr.readAsArrayBuffer(file);
+  });
+}
+
+async function readImportFile(file){
+  if (/\.csv$/i.test(file.name) || file.type === 'text/csv') return parseCsv(await readFileAs(file, 'text'));
+  await loadXlsx();
+  const wb = XLSX.read(new Uint8Array(await readFileAs(file, 'buffer')), { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+}
+
+function checkImportRows(rows){
+  const res = { ok: [], errors: [] };
+  const data = rows.filter(r => r.some(c => String(c).trim() !== ''));
+  if (data.length < 2){ res.fatal = t('importNoRows'); return res; }
+  const h = data[0].map(hdrKey);
+  const find = keys => h.findIndex(x => keys.includes(x));
+  const cL = find(IMPORT_COLS.loc), cI = find(IMPORT_COLS.item), cQ = find(IMPORT_COLS.qty);
+  if (cL < 0 || cI < 0 || cQ < 0){ res.fatal = t('importCols'); return res; }
+  const locs = new Map(state.locations.map(l => [l.toLowerCase(), l]));
+  const bySerial = new Map(), byCode = new Map();
+  state.items.forEach(it => { if (it._s) bySerial.set(it._s, it); if (it._c) byCode.set(it._c, it); });
+  for (let i = 1; i < data.length; i++){
+    const r = data[i], rowNo = i + 1;
+    const locRaw = String(r[cL] ?? '').trim(), itemRaw = String(r[cI] ?? '').trim().replace(/\.0+$/, ''), qtyRaw = String(r[cQ] ?? '').trim().replace(/,/g, '');
+    if (!locRaw && !itemRaw && !qtyRaw) continue;
+    const loc = locs.get(locRaw.toLowerCase());
+    const it = bySerial.get(lc(itemRaw)) || byCode.get(lc(itemRaw));
+    const q = Number(qtyRaw);
+    if (!loc) res.errors.push(t('rowLoc', { r: rowNo, v: locRaw }));
+    else if (!it) res.errors.push(t('rowItem', { r: rowNo, v: itemRaw }));
+    else if (qtyRaw === '' || !isFinite(q) || q < 0) res.errors.push(t('rowQty', { r: rowNo, v: qtyRaw }));
+    else res.ok.push({ loc, it, qty: q });
+  }
+  return res;
+}
+
+async function downloadTemplate(){
+  const sample = [['Location', 'Serial / Code', 'Quantity'], [state.location || state.locations[0] || 'A-01', (state.items[0] && state.items[0].s) || '100536', 10]];
+  try {
+    await loadXlsx();
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(sample);
+    ws['!cols'] = [{ wch: 24 }, { wch: 18 }, { wch: 10 }];
+    XLSX.utils.book_append_sheet(wb, ws, 'Lines');
+    const wl = XLSX.utils.aoa_to_sheet([['Locations']].concat(state.locations.map(l => [l])));
+    wl['!cols'] = [{ wch: 30 }];
+    XLSX.utils.book_append_sheet(wb, wl, 'Locations');
+    XLSX.writeFile(wb, 'cycle-count-template.xlsx');
+  } catch (e){
+    const csv = '\ufeff' + sample.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'cycle-count-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+
+function openImport(){
+  closeMenu();
+  if (!state.category || state.category === RECHECK){ toast(t('importOpenCat'), 'error'); return; }
+  const cat = catLabel(state.category);
+  const root = $('#modal-root');
+  root.innerHTML = `<div class="modal-back"><div class="modal import-modal" role="dialog" aria-modal="true">
+    <h3>${esc(t('importTitle'))} · ${esc(cat)}</h3>
+    <p>${esc(t('importStep', { cat }))}</p>
+    <div class="imp-actions">
+      <button type="button" class="btn btn-ghost" id="imp-dl">${esc(t('dlTemplate'))}</button>
+      <label class="btn btn-primary imp-file">${esc(t('chooseFile'))}<input type="file" id="imp-file" accept=".xlsx,.xls,.csv,text/csv" class="hidden"></label>
+    </div>
+    <div id="imp-result" class="imp-result"></div>
+    <div class="row"><button type="button" class="btn btn-ghost" data-a="close">${esc(t('cancel'))}</button>
+      <button type="button" class="btn btn-primary hidden" id="imp-go"></button></div>
+  </div></div>`;
+  let ready = [];
+  const close = () => { root.innerHTML = ''; };
+  root.querySelector('[data-a=close]').onclick = close;
+  root.querySelector('.modal-back').onclick = e => { if (e.target.classList.contains('modal-back')) close(); };
+  $('#imp-dl').onclick = downloadTemplate;
+  $('#imp-file').onchange = async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    const out = $('#imp-result'), go = $('#imp-go');
+    go.classList.add('hidden'); out.innerHTML = `<div class="imp-info">${esc(t('importReading'))}</div>`;
+    let rows;
+    try { rows = await readImportFile(f); }
+    catch (err){ out.innerHTML = `<div class="imp-bad">${esc(t('importLibFail'))}</div>`; return; }
+    const res = checkImportRows(rows);
+    if (res.fatal){ out.innerHTML = `<div class="imp-bad">${esc(res.fatal)}</div>`; return; }
+    ready = res.ok;
+    out.innerHTML = `<div class="imp-info"><b>${esc(f.name)}</b><br>${esc(t('importSummary', { ok: res.ok.length, bad: res.errors.length }))}</div>
+      ${res.errors.length ? `<ul class="imp-errs">${res.errors.slice(0,50).map(x => `<li>${esc(x)}</li>`).join('')}${res.errors.length > 50 ? `<li>${esc(t('importMore', { n: res.errors.length - 50 }))}</li>` : ''}</ul>` : ''}`;
+    if (ready.length){ go.textContent = t('importGo', { n: ready.length, cat }); go.classList.remove('hidden'); }
+  };
+  $('#imp-go').onclick = async () => {
+    if (!ready.length) return;
+    const n = await importLines(ready);
+    close();
+    toast(t('importDone', { n }), 'ok');
+  };
+}
+
+async function importLines(rows){
+  const u = lc(state.user), now = Date.now();
+  const lines = rows.map((r, i) => ({
+    id: uuid(), category: state.category, location: r.loc,
+    serial: r.it.s, code: r.it.c, name: r.it.n, image: r.it.i, qty: r.qty,
+    countedAt: new Date(now + i).toISOString(), time: '', edited: '', _status: 'pending', _fresh: true
+  }));
+  lines.slice().reverse().forEach(l => state.lines.unshift(l));
+  lines.forEach(l => state.outbox.push({ op: 'save', id: l.id, category: l.category, payload: payloadOf(l), opId: uuid(), user: u }));
+  await DB.set('outbox', state.outbox);
+  await persistLines();
+  renderLines(); renderNet();
+  syncSoon(200);
+  return lines.length;
+}
+
+document.addEventListener('click', e => {
+  if (e.target.closest && (e.target.closest('#import-btn') || e.target.closest('#m-import'))) openImport();
+});
 
 /* =====================================================================
  *  Install as an app

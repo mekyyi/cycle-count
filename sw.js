@@ -1,9 +1,9 @@
 /* Cycle Count service worker — makes the app open and work offline.
  * When you change any app file, bump VERSION so phones get the update. */
-const VERSION = 'cc-v7';
+const VERSION = 'cc-v8';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest',
-  './html5-qrcode.min.js',
+  './html5-qrcode.min.js', './xlsx.full.min.js',
   './logo.png', './icon-192.png', './icon-512.png', './favicon.png'
 ];
 const RUNTIME = 'cc-runtime';
