@@ -57,8 +57,8 @@ const I18N = {
     importNoRows:'No rows found in the file.', importCols:'The first row must have the columns: Serial, Quantity, Location.',
     rowLoc:'Row {r}: location “{v}” not found', rowItem:'Row {r}: item “{v}” not found', rowQty:'Row {r}: quantity “{v}” is not valid',
     importMore:'…and {n} more', importOpenCat:'Open a count type first, then import.',
-    importRcTitle:'Update quantities from a file', importRcStep:'Columns: Serial, Quantity, Location, Tab (optional). If the item is already counted at that location, its quantity is replaced. If not, it is added there (in the Tab you write, or Floward / Noon). Locations not in the file stay as they are. Leave Location and Tab empty to make Quantity the item’s new total; an item that was never counted goes to a location starting with ACC.',
-    importRcSummary:'{items} items · {ok} rows ready · {bad} rows with problems', importRcGo:'Update {n} items', importRcDone:'{n} items sent — the sheet will be updated',
+    importRcTitle:'Update quantities from a file', importRcStep:'Columns: Serial, Quantity, Location, Tab (optional). The item’s old lines are removed from the sheet tabs (even lines counted by others), and only the quantity and location in this file are kept. Main and Noon are separate: only the item’s own report is changed. Leave Location and Tab empty to make Quantity the item’s new total; an item that was never counted goes to a location starting with ACC.',
+    importRcSummary:'{items} items · {ok} rows ready · {bad} rows with problems', importRcGo:'Replace {n} items', importRcDone:'{n} items sent — the sheet will be updated',
     importColsRc:'The first row must have the columns: Serial, Quantity (Location and Tab are optional).', rcTotal:'Total', ERR_NO_ACC:'no location starting with ACC in the Wms tab',
     rowMix:'Row {r}: item “{v}” has rows with and without a location or tab — use one way only', rowBoth:'Row {r}: item “{v}” is in both the Main and Noon reports — write the Tab',
     rowTab:'Row {r}: tab “{v}” not found', importLibFail:'Couldn’t read Excel files here. Save the file as CSV and try again.',
@@ -127,8 +127,8 @@ const I18N = {
     importNoRows:'مفيش سطور في الملف.', importCols:'أول صف لازم يكون فيه الأعمدة: Serial و Quantity و Location.',
     rowLoc:'سطر {r}: اللوكيشن «{v}» مش موجود', rowItem:'سطر {r}: الصنف «{v}» مش موجود', rowQty:'سطر {r}: الكمية «{v}» مش صحيحة',
     importMore:'…و{n} كمان', importOpenCat:'افتح نوع جرد الأول وبعدين ارفع الملف.',
-    importRcTitle:'تعديل الكميات من ملف', importRcStep:'الأعمدة: Serial و Quantity و Location و Tab (اختياري). لو الصنف متجرد قبل كده في نفس اللوكيشن، كميته بتتغير للرقم اللي في الملف. لو مش موجود، بيتضاف في اللوكيشن ده (في التاب اللي كاتبها، أو Floward / Noon). اللوكيشنات اللي مش في الملف بتفضل زي ما هي. لو سبت Location و Tab فاضيين، الكمية بتبقى هي إجمالي الصنف، ولو الصنف متجردش قبل كده بيتحط في لوكيشن بيبدأ بـ ACC.',
-    importRcSummary:'{items} صنف · {ok} سطر جاهز · {bad} سطر فيه مشكلة', importRcGo:'تعديل {n} صنف', importRcDone:'اتبعت {n} صنف — الشيت هيتعدّل',
+    importRcTitle:'تعديل الكميات من ملف', importRcStep:'الأعمدة: Serial و Quantity و Location و Tab (اختياري). سطور الصنف القديمة بتتشال من تابات الشيت (حتى اللي جردها حد تاني)، وبيفضل بس الكمية واللوكيشن اللي في الملف. الرئيسي ونون منفصلين: التعديل بيحصل في تقرير الصنف بس. لو سبت Location و Tab فاضيين، الكمية بتبقى هي إجمالي الصنف، ولو الصنف متجردش قبل كده بيتحط في لوكيشن بيبدأ بـ ACC.',
+    importRcSummary:'{items} صنف · {ok} سطر جاهز · {bad} سطر فيه مشكلة', importRcGo:'استبدال {n} صنف', importRcDone:'اتبعت {n} صنف — الشيت هيتعدّل',
     importColsRc:'أول صف لازم يكون فيه الأعمدة: Serial و Quantity (و Location و Tab اختياريين).', rcTotal:'الإجمالي', ERR_NO_ACC:'مفيش لوكيشن بيبدأ بـ ACC في تاب Wms',
     rowMix:'سطر {r}: الصنف «{v}» له سطور بلوكيشن أو تاب وسطور من غير — استخدم طريقة واحدة بس', rowBoth:'سطر {r}: الصنف «{v}» موجود في تقرير الرئيسي ونون — اكتب التاب',
     rowTab:'سطر {r}: التاب «{v}» مش موجودة', importLibFail:'مش قادر أقرأ ملفات Excel هنا. احفظ الملف CSV وجرب تاني.',
@@ -1627,7 +1627,7 @@ async function importRecheck(rows){
     const inList = state.recheck.find(x => x.s === r.it.s);
     const report = r.tabReport || (inList && inList.report) || (r.it.report) || 'main';
     const k = report + '|' + r.it.s;
-    if (!groups.has(k)) groups.set(k, { report, auto: !r.loc && !r.tabReport && !inList, it: inList || r.it, rows: new Map() });
+    if (!groups.has(k)) groups.set(k, { report, auto: !r.tabReport && !inList, it: inList || r.it, rows: new Map() });
     const g = groups.get(k);
     const rk = r.loc.toLowerCase() + '|' + (r.tab || '').toLowerCase();       // same place twice → add up
     const prev = g.rows.get(rk);
