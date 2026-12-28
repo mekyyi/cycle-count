@@ -57,8 +57,10 @@ const I18N = {
     importNoRows:'No rows found in the file.', importCols:'The first row must have the columns: Serial, Quantity, Location.',
     rowLoc:'Row {r}: location “{v}” not found', rowItem:'Row {r}: item “{v}” not found', rowQty:'Row {r}: quantity “{v}” is not valid',
     importMore:'…and {n} more', importOpenCat:'Open a count type first, then import.',
-    importRcTitle:'Update quantities from a file', importRcStep:'Columns: Serial, Quantity, Location, Tab (optional). If the item is already counted at that location, its quantity is replaced. If not, it is added there (in the Tab you write, or Floward / Noon). Locations not in the file stay as they are.',
+    importRcTitle:'Update quantities from a file', importRcStep:'Columns: Serial, Quantity, Location, Tab (optional). If the item is already counted at that location, its quantity is replaced. If not, it is added there (in the Tab you write, or Floward / Noon). Locations not in the file stay as they are. Leave Location and Tab empty to make Quantity the item’s new total; an item that was never counted goes to a location starting with ACC.',
     importRcSummary:'{items} items · {ok} rows ready · {bad} rows with problems', importRcGo:'Update {n} items', importRcDone:'{n} items sent — the sheet will be updated',
+    importColsRc:'The first row must have the columns: Serial, Quantity (Location and Tab are optional).', rcTotal:'Total', ERR_NO_ACC:'no location starting with ACC in the Wms tab',
+    rowMix:'Row {r}: item “{v}” has rows with and without a location or tab — use one way only', rowBoth:'Row {r}: item “{v}” is in both the Main and Noon reports — write the Tab',
     rowTab:'Row {r}: tab “{v}” not found', importLibFail:'Couldn’t read Excel files here. Save the file as CSV and try again.',
     recheckSub:'Items marked “no” in the variance reports', recheckToDo:'{n} to recheck',
     recheckTitle:'Items to recheck', recheckHint:'Pick an item. You’ll get one line for every place it was counted (tab + location) — enter the new quantity for each, or add new locations.',
@@ -125,8 +127,10 @@ const I18N = {
     importNoRows:'مفيش سطور في الملف.', importCols:'أول صف لازم يكون فيه الأعمدة: Serial و Quantity و Location.',
     rowLoc:'سطر {r}: اللوكيشن «{v}» مش موجود', rowItem:'سطر {r}: الصنف «{v}» مش موجود', rowQty:'سطر {r}: الكمية «{v}» مش صحيحة',
     importMore:'…و{n} كمان', importOpenCat:'افتح نوع جرد الأول وبعدين ارفع الملف.',
-    importRcTitle:'تعديل الكميات من ملف', importRcStep:'الأعمدة: Serial و Quantity و Location و Tab (اختياري). لو الصنف متجرد قبل كده في نفس اللوكيشن، كميته بتتغير للرقم اللي في الملف. لو مش موجود، بيتضاف في اللوكيشن ده (في التاب اللي كاتبها، أو Floward / Noon). اللوكيشنات اللي مش في الملف بتفضل زي ما هي.',
+    importRcTitle:'تعديل الكميات من ملف', importRcStep:'الأعمدة: Serial و Quantity و Location و Tab (اختياري). لو الصنف متجرد قبل كده في نفس اللوكيشن، كميته بتتغير للرقم اللي في الملف. لو مش موجود، بيتضاف في اللوكيشن ده (في التاب اللي كاتبها، أو Floward / Noon). اللوكيشنات اللي مش في الملف بتفضل زي ما هي. لو سبت Location و Tab فاضيين، الكمية بتبقى هي إجمالي الصنف، ولو الصنف متجردش قبل كده بيتحط في لوكيشن بيبدأ بـ ACC.',
     importRcSummary:'{items} صنف · {ok} سطر جاهز · {bad} سطر فيه مشكلة', importRcGo:'تعديل {n} صنف', importRcDone:'اتبعت {n} صنف — الشيت هيتعدّل',
+    importColsRc:'أول صف لازم يكون فيه الأعمدة: Serial و Quantity (و Location و Tab اختياريين).', rcTotal:'الإجمالي', ERR_NO_ACC:'مفيش لوكيشن بيبدأ بـ ACC في تاب Wms',
+    rowMix:'سطر {r}: الصنف «{v}» له سطور بلوكيشن أو تاب وسطور من غير — استخدم طريقة واحدة بس', rowBoth:'سطر {r}: الصنف «{v}» موجود في تقرير الرئيسي ونون — اكتب التاب',
     rowTab:'سطر {r}: التاب «{v}» مش موجودة', importLibFail:'مش قادر أقرأ ملفات Excel هنا. احفظ الملف CSV وجرب تاني.',
     recheckSub:'الأصناف المكتوب جنبها «no» في تقارير المطابقة', recheckToDo:'{n} صنف لإعادة الجرد',
     recheckTitle:'أصناف محتاجة إعادة جرد', recheckHint:'اختار الصنف. هيظهرلك سطر لكل مكان اتجرد فيه (التاب واللوكيشن) — اكتب الكمية الجديدة لكل سطر، أو ضيف لوكيشن جديد.',
@@ -1235,7 +1239,7 @@ async function syncNow(){
           if (o.op !== 'delete'){
             await applyToLine(o.category, o.id, l => {
               if (r.entry){ l.row = r.entry.row; l.time = r.entry.time; if (o.op === 'update') l.edited = r.entry.edited;
-                if (o.op === 'recheck' || o.op === 'recheckImport'){ l.qty = r.entry.after; l.before = r.entry.before; l.location = l.details = r.entry.details; } }
+                if (o.op === 'recheck' || o.op === 'recheckImport'){ l.qty = r.entry.after; l.before = r.entry.before; l.location = l.details = r.entry.details; if (r.entry.report) l.report = r.entry.report; } }
               if (!hasOps(o.id)){ l._status = 'synced'; l._error = ''; }
             });
           }
@@ -1483,7 +1487,7 @@ function checkImportRows(rows, rc){
   const h = data[0].map(hdrKey);
   const find = keys => h.findIndex(x => keys.includes(x));
   const cL = find(IMPORT_COLS.loc), cI = find(IMPORT_COLS.item), cQ = find(IMPORT_COLS.qty), cT = rc ? find(IMPORT_COLS.tab) : -1;
-  if (cL < 0 || cI < 0 || cQ < 0){ res.fatal = t('importCols'); return res; }
+  if ((cL < 0 && !rc) || cI < 0 || cQ < 0){ res.fatal = t(rc ? 'importColsRc' : 'importCols'); return res; }
   const locs = new Map(state.locations.map(l => [l.toLowerCase(), l]));
   const bySerial = new Map(), byCode = new Map();
   state.items.forEach(it => { if (it._s) bySerial.set(it._s, it); if (it._c) byCode.set(it._c, it); });
@@ -1492,19 +1496,34 @@ function checkImportRows(rows, rc){
   if (rc) Object.keys(state.recheckTabs || {}).forEach(rep => (state.recheckTabs[rep] || []).forEach(tb => tabs.set(tb.toLowerCase(), { tab: tb, report: rep })));
   for (let i = 1; i < data.length; i++){
     const r = data[i], rowNo = i + 1;
-    const locRaw = String(r[cL] ?? '').trim(), itemRaw = String(r[cI] ?? '').trim().replace(/\.0+$/, ''), qtyRaw = String(r[cQ] ?? '').trim().replace(/,/g, '');
+    const locRaw = cL < 0 ? '' : String(r[cL] ?? '').trim(), itemRaw = String(r[cI] ?? '').trim().replace(/\.0+$/, ''), qtyRaw = String(r[cQ] ?? '').trim().replace(/,/g, '');
     if (!locRaw && !itemRaw && !qtyRaw) continue;
-    const loc = locs.get(locRaw.toLowerCase());
+    const noLoc = rc && !locRaw;                       // recheck without a location → quantity is the new total
+    const loc = noLoc ? '' : locs.get(locRaw.toLowerCase());
     const it = bySerial.get(lc(itemRaw)) || byCode.get(lc(itemRaw));
     const q = Number(qtyRaw);
-    if (!loc) res.errors.push(t('rowLoc', { r: rowNo, v: locRaw }));
+    if (!loc && !noLoc) res.errors.push(t('rowLoc', { r: rowNo, v: locRaw }));
     else if (!it) res.errors.push(t('rowItem', { r: rowNo, v: itemRaw }));
     else if (qtyRaw === '' || !isFinite(q) || q < 0) res.errors.push(t('rowQty', { r: rowNo, v: qtyRaw }));
     else if (rc && cT >= 0 && String(r[cT] ?? '').trim() && !tabs.has(String(r[cT]).trim().toLowerCase())) res.errors.push(t('rowTab', { r: rowNo, v: String(r[cT]).trim() }));
     else {
       const tb = rc && cT >= 0 ? tabs.get(String(r[cT] ?? '').trim().toLowerCase()) : null;
-      res.ok.push({ loc, it, qty: q, tab: tb ? tb.tab : '', tabReport: tb ? tb.report : '' });
+      res.ok.push({ loc, it, qty: q, tab: tb ? tb.tab : '', tabReport: tb ? tb.report : '', rowNo, itemRaw });
     }
+  }
+  if (rc){
+    // One item can't mix "this is the total" with quantities per place
+    const kind = x => x.loc ? 'loc' : x.tab ? 'tab' : 'total';
+    const kinds = new Map();
+    res.ok.forEach(x => { if (!kinds.has(x.it.s)) kinds.set(x.it.s, new Set()); kinds.get(x.it.s).add(kind(x)); });
+    res.ok = res.ok.filter(x => {
+      const ks = kinds.get(x.it.s);
+      let err = '';
+      if (ks.size > 1 && (ks.has('total') || ks.has('tab'))) err = 'rowMix';
+      else if (kind(x) === 'total' && new Set(state.recheck.filter(y => y.s === x.it.s && y.status !== 'done').map(y => y.report)).size > 1) err = 'rowBoth';
+      if (err) res.errors.push(t(err, { r: x.rowNo, v: x.itemRaw }));
+      return !err;
+    });
   }
   return res;
 }
@@ -1513,7 +1532,7 @@ async function downloadTemplate(){
   const rc = state.category === RECHECK;
   const ex = (rc && state.recheck[0]) || state.items[0];
   const sample = rc
-    ? [['Serial', 'Quantity', 'Location', 'Tab'], [(ex && ex.s) || '100536', 10, state.locations[0] || 'A-01', '']]
+    ? [['Serial', 'Quantity', 'Location', 'Tab'], [(ex && ex.s) || '100536', 10, '', '']]
     : [['Serial', 'Quantity', 'Location'], [(ex && ex.s) || '100536', 10, state.location || state.locations[0] || 'A-01']];
   try {
     await loadXlsx();
@@ -1608,7 +1627,7 @@ async function importRecheck(rows){
     const inList = state.recheck.find(x => x.s === r.it.s);
     const report = r.tabReport || (inList && inList.report) || (r.it.report) || 'main';
     const k = report + '|' + r.it.s;
-    if (!groups.has(k)) groups.set(k, { report, it: inList || r.it, rows: new Map() });
+    if (!groups.has(k)) groups.set(k, { report, auto: !r.loc && !r.tabReport && !inList, it: inList || r.it, rows: new Map() });
     const g = groups.get(k);
     const rk = r.loc.toLowerCase() + '|' + (r.tab || '').toLowerCase();       // same place twice → add up
     const prev = g.rows.get(rk);
@@ -1620,7 +1639,8 @@ async function importRecheck(rows){
     const it = g.it;
     const payload = { serial: it.s, report: g.report, code: it.c, name: it.n, image: it.i || '',
                       countedAt: new Date(now + i++).toISOString(), rows: fileRows };
-    const details = fileRows.map(r => `${r.sheet ? r.sheet + ' ' : ''}${r.location}: ${fmtQty(r.qty)}`).join(' | ');
+    if (g.auto) payload.auto = true;                   // not in the list: the server finds the report it was counted in
+    const details = fileRows.map(r => `${r.sheet ? r.sheet + ' ' : ''}${r.location || t('rcTotal')}: ${fmtQty(r.qty)}`).join(' | ');
     const rcItem = state.recheck.find(x => x.s === it.s && x.report === g.report);
     const line = { id: uuid(), category: RECHECK, serial: it.s, code: it.c, name: it.n, image: it.i || '', report: g.report,
                    before: rcItem && rcItem.lines ? rcItem.lines.reduce((a, l) => a + (Number(l.qty) || 0), 0) : null,
