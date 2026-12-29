@@ -9,6 +9,7 @@ const API_URL = String((window.CC_CONFIG && window.CC_CONFIG.API_URL) || '').tri
 const API_READY = /^https:\/\//i.test(API_URL) && !/PASTE/i.test(API_URL);
 const SCAN_LIB = 'html5-qrcode.min.js';
 const SYNC_BATCH = 25;
+const BULK_BATCH = 1500;           // file rechecks: this many items go to the sheet in one request
 
 /* =====================================================================
  *  i18n
@@ -59,7 +60,7 @@ const I18N = {
     importMore:'…and {n} more', importOpenCat:'Open a count type first, then import.',
     importRcTitle:'Update quantities from a file', importRcStep:'Columns: Serial, Quantity, Location, Tab (optional). The item’s old lines are removed from the sheet tabs (even lines counted by others), and only the quantity and location in this file are kept. Main and Noon are separate: only the item’s own report is changed. Leave Location and Tab empty to make Quantity the item’s new total; an item that was never counted goes to a location starting with ACC.',
     importRcSummary:'{items} items · {ok} rows ready · {bad} rows with problems', importRcGo:'Replace {n} items', importRcDone:'{n} items sent — the sheet will be updated',
-    importColsRc:'The first row must have the columns: Serial, Quantity (Location and Tab are optional).', rcTotal:'Total', ERR_NO_ACC:'no location starting with ACC in the Wms tab',
+    importColsRc:'The first row must have the columns: Serial, Quantity (Location and Tab are optional).', rcTotal:'Total', rcBulkDone:'{n} items updated in the sheet ✅', rcOldScript:'Slow mode: paste the new Recheck.gs in Apps Script and deploy a new version.', ERR_NO_ACC:'no location starting with ACC in the Wms tab',
     rowMix:'Row {r}: item “{v}” has rows with and without a location or tab — use one way only', rowBoth:'Row {r}: item “{v}” is in both the Main and Noon reports — write the Tab',
     rowTab:'Row {r}: tab “{v}” not found', importLibFail:'Couldn’t read Excel files here. Save the file as CSV and try again.',
     recheckSub:'Items marked “no” in the variance reports', recheckToDo:'{n} to recheck',
@@ -129,7 +130,7 @@ const I18N = {
     importMore:'…و{n} كمان', importOpenCat:'افتح نوع جرد الأول وبعدين ارفع الملف.',
     importRcTitle:'تعديل الكميات من ملف', importRcStep:'الأعمدة: Serial و Quantity و Location و Tab (اختياري). سطور الصنف القديمة بتتشال من تابات الشيت (حتى اللي جردها حد تاني)، وبيفضل بس الكمية واللوكيشن اللي في الملف. الرئيسي ونون منفصلين: التعديل بيحصل في تقرير الصنف بس. لو سبت Location و Tab فاضيين، الكمية بتبقى هي إجمالي الصنف، ولو الصنف متجردش قبل كده بيتحط في لوكيشن بيبدأ بـ ACC.',
     importRcSummary:'{items} صنف · {ok} سطر جاهز · {bad} سطر فيه مشكلة', importRcGo:'استبدال {n} صنف', importRcDone:'اتبعت {n} صنف — الشيت هيتعدّل',
-    importColsRc:'أول صف لازم يكون فيه الأعمدة: Serial و Quantity (و Location و Tab اختياريين).', rcTotal:'الإجمالي', ERR_NO_ACC:'مفيش لوكيشن بيبدأ بـ ACC في تاب Wms',
+    importColsRc:'أول صف لازم يكون فيه الأعمدة: Serial و Quantity (و Location و Tab اختياريين).', rcTotal:'الإجمالي', rcBulkDone:'تم تعديل {n} صنف في الشيت ✅', rcOldScript:'الوضع البطيء: حدّث كود Recheck.gs في Apps Script واعمل New version.', ERR_NO_ACC:'مفيش لوكيشن بيبدأ بـ ACC في تاب Wms',
     rowMix:'سطر {r}: الصنف «{v}» له سطور بلوكيشن أو تاب وسطور من غير — استخدم طريقة واحدة بس', rowBoth:'سطر {r}: الصنف «{v}» موجود في تقرير الرئيسي ونون — اكتب التاب',
     rowTab:'سطر {r}: التاب «{v}» مش موجودة', importLibFail:'مش قادر أقرأ ملفات Excel هنا. احفظ الملف CSV وجرب تاني.',
     recheckSub:'الأصناف المكتوب جنبها «no» في تقارير المطابقة', recheckToDo:'{n} صنف لإعادة الجرد',
@@ -1144,10 +1145,12 @@ function renderLines(){
     ul.innerHTML = `<li class="empty"><b>${esc(t('emptyT'))}</b>${esc(t('emptyD'))}</li>`;
     return;
   }
-  ul.innerHTML = rows.map(({l,no}) => {
+  const SHOW = 300;                                  // a long list makes the phone slow; the filter still searches all
+  const sendingIds = new Set(state.outbox.filter(o => state.inflight.has(o.opId)).map(o => o.id));
+  ul.innerHTML = rows.slice(0, SHOW).map(({l,no}) => {
     let status = '';
     if (l._status === 'pending'){
-      const sending = state.outbox.some(o => o.id === l.id && state.inflight.has(o.opId));
+      const sending = sendingIds.has(l.id);
       status = `<span class="status pending">${esc(t(sending ? 'syncingLine' : 'pending'))}</span>`;
     } else if (l._status === 'error') status = `<span class="status failed">${esc(t('lineErr', { e: t(l._error || 'ERR_BAD_REQUEST') }))}</span>`;
     else if (l.edited) status = `<span class="status edited">${esc(t('edited'))}</span>`;
@@ -1170,7 +1173,7 @@ function renderLines(){
              <button type="button" class="del" data-op="del" title="${esc(t('del'))}" aria-label="${esc(t('del'))}">${ICON_DEL}</button>`}
       </div>
     </li>`;
-  }).join('');
+  }).join('') + (rows.length > SHOW ? `<li class="empty">${esc(t('importMore', { n: rows.length - SHOW }))}</li>` : '');
   state.lines.forEach(l => { l._fresh = false; });
 }
 
@@ -1199,66 +1202,87 @@ $('#lines').addEventListener('click', async e => {
 let syncTimer = null;
 function syncSoon(ms){ clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms == null ? 300 : ms); }
 
-async function applyToLine(category, id, fn){
-  if (category === state.category){
-    const l = state.lines.find(x => x.id === id);
-    if (l){ fn(l); await persistLines(); }
-    return;
+/** Applies the server's answers to the device copy, saving each list only once */
+async function applyResults(batch, byOp){
+  const answered = batch.filter(o => byOp[o.opId]);
+  const ids = new Set(answered.map(o => o.opId));
+  state.outbox = state.outbox.filter(o => !ids.has(o.opId));
+  const waiting = new Set(state.outbox.map(o => o.id));
+  let done = 0;
+  for (const category of new Set(answered.map(o => o.category))){
+    const key = linesKey(category);
+    const here = category === state.category;
+    const list = here ? state.lines : await DB.get(key);
+    const byId = new Map((list || []).map(l => [l.id, l]));
+    answered.filter(o => o.category === category).forEach(o => {
+      const r = byOp[o.opId], l = byId.get(o.id);
+      if (r.ok) done++;
+      if (!l || (r.ok && o.op === 'delete')) return;
+      if (!r.ok){
+        l._status = 'error'; l._error = r.error;
+        if (r.error === 'ERR_NOT_FOUND') l.row = 0;   // removed from the sheet → next fix saves it again
+        return;
+      }
+      if (r.entry){ l.row = r.entry.row; l.time = r.entry.time; if (o.op === 'update') l.edited = r.entry.edited;
+        if (o.op === 'recheck' || o.op === 'recheckImport'){ l.qty = r.entry.after; l.before = r.entry.before; l.location = l.details = r.entry.details; if (r.entry.report) l.report = r.entry.report; } }
+      if (!waiting.has(o.id)){ l._status = 'synced'; l._error = ''; }
+    });
+    if (list) await DB.set(key, here ? list.map(cleanLine) : list);
   }
-  const key = 'lines:' + lc(state.user) + ':' + category + ':' + today();
-  const list = await DB.get(key);
-  if (!list) return;
-  const l = list.find(x => x.id === id);
-  if (l){ fn(l); await DB.set(key, list); }
+  await DB.set('outbox', state.outbox);
+  return done;
+}
+
+/** Next operations to send, in order. File rechecks go together in one big request. */
+let bulkOff = false;                 // true when the Apps Script is an older version
+function nextBatch(){
+  const ops = myOps();
+  const isBulk = o => !bulkOff && o.op === 'recheckImport';
+  const bulk = !!ops.length && isBulk(ops[0]);
+  let n = 0;
+  while (n < ops.length && n < (bulk ? BULK_BATCH : SYNC_BATCH) && isBulk(ops[n]) === bulk) n++;
+  return { bulk, batch: ops.slice(0, n) };
+}
+async function sendBatch(batch, bulk){
+  if (!bulk) return (await api('sync', { ops: batch.map(o => ({ opId:o.opId, op:o.op, id:o.id, category:o.category, payload:o.payload })) }, 120000)).results || [];
+  const res = await api('sync', { ops: [{ opId: uuid(), op: 'recheckImport', id: uuid(), category: RECHECK,
+    payload: { items: batch.map(o => ({ opId: o.opId, id: o.id, payload: o.payload })) } }] }, 350000);
+  const r = (res.results || [])[0] || {};
+  if (r.ok && r.entry && r.entry.results) return r.entry.results;
+  if (r.error === 'ERR_REPORT'){ bulkOff = true; toast(t('rcOldScript'), 'error'); return null; }   // older script → send them the old way
+  toast(errText(r.error || 'ERR_UNKNOWN'), 'error');
+  throw new Error(r.error || 'ERR_UNKNOWN');           // nothing is lost: they stay in the queue
 }
 
 async function syncNow(){
   if (state.syncing || !state.token || !API_READY || !isOnline() || state.sessionInvalid){ renderNet(); return 0; }
   if (!myOps().length){ renderNet(); return 0; }
   state.syncing = true; renderNet(); renderLines();
-  let done = 0;
+  let done = 0, rechecked = false;
   try {
     while (true){
-      const batch = myOps().slice(0, SYNC_BATCH);
+      const { batch, bulk } = nextBatch();
       if (!batch.length) break;
       batch.forEach(o => state.inflight.add(o.opId));
       renderLines();
-      let res;
-      try {
-        res = await api('sync', { ops: batch.map(o => ({ opId:o.opId, op:o.op, id:o.id, category:o.category, payload:o.payload })) }, 120000);
-      } finally {
-        batch.forEach(o => state.inflight.delete(o.opId));
-      }
-      const byOp = {}; (res.results || []).forEach(r => byOp[r.opId] = r);
-      for (const o of batch){
-        const r = byOp[o.opId];
-        if (!r) continue;
-        state.outbox = state.outbox.filter(x => x.opId !== o.opId);
-        if (r.ok){
-          done++;
-          if (o.op !== 'delete'){
-            await applyToLine(o.category, o.id, l => {
-              if (r.entry){ l.row = r.entry.row; l.time = r.entry.time; if (o.op === 'update') l.edited = r.entry.edited;
-                if (o.op === 'recheck' || o.op === 'recheckImport'){ l.qty = r.entry.after; l.before = r.entry.before; l.location = l.details = r.entry.details; if (r.entry.report) l.report = r.entry.report; } }
-              if (!hasOps(o.id)){ l._status = 'synced'; l._error = ''; }
-            });
-          }
-        } else {
-          await applyToLine(o.category, o.id, l => {
-            l._status = 'error'; l._error = r.error;
-            if (r.error === 'ERR_NOT_FOUND') l.row = 0;   // removed from the sheet → next fix saves it again
-          });
-        }
-      }
-      await DB.set('outbox', state.outbox);
+      let results;
+      try { results = await sendBatch(batch, bulk); }
+      finally { batch.forEach(o => state.inflight.delete(o.opId)); }
+      if (!results) continue;
+      const byOp = {}; results.forEach(r => byOp[r.opId] = r);
+      if (!batch.some(o => byOp[o.opId])) break;       // no answer for any of them → try again later
+      const n = await applyResults(batch, byOp);
+      done += n;
+      if (bulk && n) toast(t('rcBulkDone', { n }), 'ok');
+      if (batch.some(o => o.category === RECHECK)) rechecked = true;
       renderLines(); renderNet();
-      if (batch.some(o => o.category === RECHECK)) loadRecheck(true);
     }
   } catch (err) {
     /* network or session problem — the queue stays on the device */
   } finally {
     state.syncing = false;
     renderNet(); renderLines();
+    if (rechecked) loadRecheck(true);
   }
   return done;
 }
