@@ -9,6 +9,7 @@ const API_URL = String((window.CC_CONFIG && window.CC_CONFIG.API_URL) || '').tri
 const API_READY = /^https:\/\//i.test(API_URL) && !/PASTE/i.test(API_URL);
 const SCAN_LIB = 'html5-qrcode.min.js';
 const SYNC_BATCH = 25;
+const APP_VERSION = 'v15';          // keep in step with VERSION in sw.js
 const BULK_BATCH = 1500;           // file rechecks: this many items go to the sheet in one request
 
 /* =====================================================================
@@ -60,7 +61,7 @@ const I18N = {
     importMore:'…and {n} more', importOpenCat:'Open a count type first, then import.',
     importRcTitle:'Update quantities from a file', importRcStep:'Columns: Serial, Quantity, Location, Tab (optional). The item’s old lines are removed from the sheet tabs (even lines counted by others), and only the quantity and location in this file are kept. Main and Noon are separate: only the item’s own report is changed. Leave Location and Tab empty to make Quantity the item’s new total; an item that was never counted goes to a location starting with ACC.',
     importRcSummary:'{items} items · {ok} rows ready · {bad} rows with problems', importRcGo:'Replace {n} items', importRcDone:'{n} items sent — the sheet will be updated',
-    importColsRc:'The first row must have the columns: Serial, Quantity (Location and Tab are optional).', rcTotal:'Total', rcBulkDone:'{n} items updated in the sheet ✅', rcOldScript:'Slow mode: paste the new Recheck.gs in Apps Script and deploy a new version.', ERR_NO_ACC:'no location starting with ACC in the Wms tab',
+    importColsRc:'The first row must have the columns: Serial, Quantity (Location and Tab are optional).', rcTotal:'Total', rcModeCheck:'Checking the upload speed…', rcModeFast:'⚡ Fast mode is on — app {v}', rcModeSlow:'🐢 Slow mode — app {v}. The app’s link still runs an old Apps Script. Paste the new Recheck.gs, then Deploy → Manage deployments → Edit → New version → Deploy, and open this window again.', rcBulkDone:'{n} items updated in the sheet ✅', rcOldScript:'Slow mode: paste the new Recheck.gs in Apps Script and deploy a new version.', ERR_NO_ACC:'no location starting with ACC in the Wms tab',
     rowMix:'Row {r}: item “{v}” has rows with and without a location or tab — use one way only', rowBoth:'Row {r}: item “{v}” is in both the Main and Noon reports — write the Tab',
     rowTab:'Row {r}: tab “{v}” not found', importLibFail:'Couldn’t read Excel files here. Save the file as CSV and try again.',
     recheckSub:'Items marked “no” in the variance reports', recheckToDo:'{n} to recheck',
@@ -130,7 +131,7 @@ const I18N = {
     importMore:'…و{n} كمان', importOpenCat:'افتح نوع جرد الأول وبعدين ارفع الملف.',
     importRcTitle:'تعديل الكميات من ملف', importRcStep:'الأعمدة: Serial و Quantity و Location و Tab (اختياري). سطور الصنف القديمة بتتشال من تابات الشيت (حتى اللي جردها حد تاني)، وبيفضل بس الكمية واللوكيشن اللي في الملف. الرئيسي ونون منفصلين: التعديل بيحصل في تقرير الصنف بس. لو سبت Location و Tab فاضيين، الكمية بتبقى هي إجمالي الصنف، ولو الصنف متجردش قبل كده بيتحط في لوكيشن بيبدأ بـ ACC.',
     importRcSummary:'{items} صنف · {ok} سطر جاهز · {bad} سطر فيه مشكلة', importRcGo:'استبدال {n} صنف', importRcDone:'اتبعت {n} صنف — الشيت هيتعدّل',
-    importColsRc:'أول صف لازم يكون فيه الأعمدة: Serial و Quantity (و Location و Tab اختياريين).', rcTotal:'الإجمالي', rcBulkDone:'تم تعديل {n} صنف في الشيت ✅', rcOldScript:'الوضع البطيء: حدّث كود Recheck.gs في Apps Script واعمل New version.', ERR_NO_ACC:'مفيش لوكيشن بيبدأ بـ ACC في تاب Wms',
+    importColsRc:'أول صف لازم يكون فيه الأعمدة: Serial و Quantity (و Location و Tab اختياريين).', rcTotal:'الإجمالي', rcModeCheck:'جارٍ التأكد من سرعة الرفع…', rcModeFast:'⚡ الوضع السريع شغال — التطبيق {v}', rcModeSlow:'🐢 الوضع البطيء — التطبيق {v}. لينك التطبيق لسه شغال على Apps Script قديم. الصق كود Recheck.gs الجديد، وبعدها Deploy ← Manage deployments ← Edit ← New version ← Deploy، وافتح الشاشة دي تاني.', rcBulkDone:'تم تعديل {n} صنف في الشيت ✅', rcOldScript:'الوضع البطيء: حدّث كود Recheck.gs في Apps Script واعمل New version.', ERR_NO_ACC:'مفيش لوكيشن بيبدأ بـ ACC في تاب Wms',
     rowMix:'سطر {r}: الصنف «{v}» له سطور بلوكيشن أو تاب وسطور من غير — استخدم طريقة واحدة بس', rowBoth:'سطر {r}: الصنف «{v}» موجود في تقرير الرئيسي ونون — اكتب التاب',
     rowTab:'سطر {r}: التاب «{v}» مش موجودة', importLibFail:'مش قادر أقرأ ملفات Excel هنا. احفظ الملف CSV وجرب تاني.',
     recheckSub:'الأصناف المكتوب جنبها «no» في تقارير المطابقة', recheckToDo:'{n} صنف لإعادة الجرد',
@@ -1243,6 +1244,15 @@ function nextBatch(){
   while (n < ops.length && n < (bulk ? BULK_BATCH : SYNC_BATCH) && isBulk(ops[n]) === bulk) n++;
   return { bulk, batch: ops.slice(0, n) };
 }
+/** Asks the script (with an empty list, so nothing changes) whether it knows big requests */
+async function checkBulk(){
+  const res = await api('sync', { ops: [{ opId: uuid(), op: 'recheckImport', id: uuid(), category: RECHECK, payload: { items: [] } }] });
+  const r = (res.results || [])[0] || {};
+  if (r.ok && r.entry && r.entry.results) bulkOff = false;
+  else if (r.error === 'ERR_REPORT') bulkOff = true;
+  else throw new Error(r.error || 'ERR_UNKNOWN');
+  return !bulkOff;
+}
 async function sendBatch(batch, bulk){
   if (!bulk) return (await api('sync', { ops: batch.map(o => ({ opId:o.opId, op:o.op, id:o.id, category:o.category, payload:o.payload })) }, 120000)).results || [];
   const res = await api('sync', { ops: [{ opId: uuid(), op: 'recheckImport', id: uuid(), category: RECHECK,
@@ -1595,6 +1605,7 @@ function openImport(){
       <button type="button" class="btn btn-ghost" id="imp-dl">${esc(t('dlTemplate'))}</button>
       <label class="btn btn-primary imp-file">${esc(t('chooseFile'))}<input type="file" id="imp-file" accept=".xlsx,.xls,.csv,text/csv" class="hidden"></label>
     </div>
+    ${rc ? '<div id="imp-mode" class="imp-info" role="status"></div>' : ''}
     <div id="imp-result" class="imp-result"></div>
     <div class="row"><button type="button" class="btn btn-ghost" data-a="close">${esc(t('cancel'))}</button>
       <button type="button" class="btn btn-primary hidden" id="imp-go"></button></div>
@@ -1603,6 +1614,14 @@ function openImport(){
   const close = () => { root.innerHTML = ''; };
   root.querySelector('[data-a=close]').onclick = close;
   root.querySelector('.modal-back').onclick = e => { if (e.target.classList.contains('modal-back')) close(); };
+  const mode = $('#imp-mode');
+  if (mode && isOnline() && API_READY && !state.sessionInvalid){
+    mode.textContent = t('rcModeCheck');
+    checkBulk().then(fast => {
+      mode.className = fast ? 'imp-info' : 'imp-bad';
+      mode.textContent = t(fast ? 'rcModeFast' : 'rcModeSlow', { v: APP_VERSION });
+    }).catch(() => mode.remove());
+  } else if (mode) mode.remove();
   $('#imp-dl').onclick = downloadTemplate;
   $('#imp-file').onchange = async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
@@ -1706,7 +1725,20 @@ document.querySelectorAll('.js-install').forEach(b => b.addEventListener('click'
   if (ios && !standalone) $('#ios-note').classList.remove('hidden');
 })();
 if ('serviceWorker' in navigator){
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // A tab left open for days would keep running old code: look for updates, then reload once nobody is typing or syncing
+  const hadApp = !!navigator.serviceWorker.controller;
+  let reloading = null;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadApp || reloading) return;
+    reloading = setInterval(() => {
+      const typing = [...document.querySelectorAll('input')].some(i => i === document.activeElement && i.value);
+      if (state.syncing || state.selected || state.editingId || typing || $('#modal-root').innerHTML) return;
+      clearInterval(reloading); location.reload();
+    }, 2000);
+  });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {}));
 }
 
 /* =====================================================================
